@@ -5,7 +5,8 @@ const D=window.RUS_DATA, R=window.RUS_RUN, W=D.W, H=D.H;
 let effects=null,special=null;
 let TW=72,TH=40,SKEW=18,artScale=1;
 const $=id=>document.getElementById(id);
-const c=$('battle'), g=c.getContext('2d'), field=$('field');
+const c=$('battle'), field=$('field');
+let g=c.getContext('2d');
 const blockedKinds=new Set(['rock','tree','water']);
 const sightKinds=new Set(['rock','tree']);
 const unitDefs=new Map([...D.heroes,...D.enemies].map(x=>[x.id,x]));
@@ -32,6 +33,7 @@ function notify(t){state.hint=t;$('tip').textContent=t}
 function fitZoom(){return 1}
 function resetCamera(){state.zoom=1;state.panX=0;state.panY=0}
 function resize(){
+ landscape=null;
  const r=field.getBoundingClientRect();screenW=Math.max(1,r.width);screenH=Math.max(1,r.height);
  const margin=Math.max(12,screenW*.025),top=screenH*.39;
  TW=(screenW-margin*2)/(W+H*.32);SKEW=TW*.32;TH=Math.max(8,(screenH*.56-12)/H);
@@ -350,19 +352,29 @@ function tile(x,y){
  if(!o)drawDiamond(p,hash(x,y,1)>.5?'#e6e8ad09':'#183c2808');
  if(state.mode==='prep'&&x<D.DEPLOY)drawDiamond(p,'#fff2de24');
  if(state.mode==='prep'&&x>=8)drawDiamond(p,'#e86e5d12');
- if(o==='water'){
-  for(let i=0;i<2;i++){const xx=p.x-17+hash(x,y,i)*29,yy=p.y-3+i*5;segment(xx,yy,xx+12,yy-2,'#c0e5dc7a',1.1)}
- }else{
-  for(let i=0;i<3;i++){
-   const qx=p.x+(hash(x,y,20+i)-.5)*TW*.65,qy=p.y+(hash(x,y,30+i)-.5)*TH*.55;
-   segment(qx,qy,qx-1,qy-3,fill==='#ad9470'?'#c5ac83':'#b2bc8a',.8)
+ g.save();g.translate(p.x,p.y);g.transform(TW,0,-SKEW,TH,0,0);
+ for(let i=0;i<14;i++){
+  const u=hash(x,y,100+i)*.84-.42,v=hash(x,y,120+i)*.84-.42;
+  if(o==='water'){
+   oval(u,v,.07,.017,i%2?'#cdf9f884':'#123f594d');
+  }else{
+   oval(u,v,.05,.024,i%2?'#152e2324':'#fff4aa36');
+   if(!o&&i%4===0){
+    segment(u,v,u-.034,v-.07,'#304d3199',.015);
+    segment(u,v,u+.012,v-.096,'#ffeaa17f',.018);
+   }
   }
  }
+ g.restore();
 }
 function objectDraw(o){
  const p=iso(o.x+.5,o.y+.5);
  g.save();g.translate(p.x,p.y);g.scale(artScale,artScale);
  const biome=state.level.biome;
+ if(o.type==='tree'||o.type==='rock'){
+  g.save();g.transform(1,-.12,0,1,0,0);
+  oval(-11,1,27,6,'#162a3060');g.restore();
+ }
  if(['desert','factory','iron'].includes(biome)&&o.type==='rock'){
   if(biome==='desert'){oval(0,3,20,6,'#67513955');poly([[-11,0],[-10,-36],[10,-36],[12,0]],'#c8ac72','#897549',1.5);poly([[-15,-36],[-15,-43],[15,-43],[15,-36]],'#e0c68f','#897549',1.3);segment(-6,-32,-6,-4,'#edd69b',2);segment(4,-33,4,-5,'#a88c5b',1.5)}
   else if(biome==='iron'){poly([[-24,1],[-22,-25],[16,-29],[26,-14],[24,2]],'#7e8371','#414e48',1.5);poly([[-22,-25],[16,-29],[26,-14],[-13,-10]],'#9ca08a');segment(-8,-12,12,-13,'#273c35',5);segment(-23,-2,22,-2,'#b4b69a',2)}
@@ -372,7 +384,7 @@ function objectDraw(o){
  }else if(o.type==='tree'){
   oval(4,5,19,7,'#15301c50');
   segment(0,1,0,-36,'#6c5037',7);
-  for(let i=0;i<3;i++){const y=-22-i*12,r=22-i*5;poly([[0,y-29],[-r,y+11],[r,y+11]],i%2?'#326648':'#447751','#244e35',1.4)}
+  for(let i=0;i<3;i++){const y=-22-i*12,r=22-i*5;poly([[0,y-29],[-r,y+11],[r,y+11]],i%2?'#244f42':'#30644f','#244e35',1.4);poly([[0,y-29],[r,y+11],[2,y+5]],'#689359');segment(1,y-26,r-1,y+9,'#d8c483',1)}
  }else if(o.type==='rock'){
   oval(2,5,23,7,'#1027165c');
   poly([[-19,2],[-17,-11],[-7,-24],[13,-22],[20,-8],[14,4]],'#829188','#485c58',1.4);
@@ -390,6 +402,10 @@ function objectDraw(o){
 function unitDraw(u){
  const p=iso(u.x,u.y),dead=u.hpNow<=0;
  g.save();g.translate(p.x+(u.electric>0?Math.sin(state.fxTime*85)*1.4:0),p.y);g.scale(artScale,artScale);
+ if(!dead){
+  g.save();g.transform(1,-.16,0,1,0,0);
+  oval(-9,0,19,4,'#10212352');g.restore();
+ }
  window.RUS_ART.draw(g,u,state.fxTime);
  if(!dead){
   const y=-window.RUS_ART.height(u),w=u.bossKey?48:u.big||u.id==='bogatyr'?34:27;
@@ -414,23 +430,95 @@ function flagDraw(enemy){
  else {segment(13,-78,29,-78,'#e6d3a0',2);segment(21,-81,21,-64,'#e6d3a0',2);segment(14,-71,28,-71,'#e6d3a0',2)} }
  g.restore();
 }
+// Bake the distant scenery and the moving map separately. Camera gestures
+// only transform the second layer. Keep the texture budget bounded on tablets.
+let landscape,ground;
+function bake(width,height,paint){
+ const layer=document.createElement('canvas');
+ const scale=Math.min(dpr*1.35,2.5,Math.sqrt(3000000/(width*height)));
+ layer.width=Math.ceil(width*scale);layer.height=Math.ceil(height*scale);
+ const previous=g;
+ try{
+  g=layer.getContext('2d');
+  g.scale(layer.width/width,layer.height/height);
+  paint();
+ }finally{g=previous}
+ return layer;
+}
 function sceneryDraw(){
- const colors=biomes[state.level.biome]||biomes.steppe,sky=g.createLinearGradient(0,0,0,screenH*.65);
- sky.addColorStop(0,'#aabec0');sky.addColorStop(.36,'#d7d9b6');sky.addColorStop(.37,'#93a784');sky.addColorStop(1,colors[0]);
- g.fillStyle=sky;g.fillRect(0,0,screenW,screenH);
- const horizon=screenH*.26;
- // Distant hills and a tree line frame a broad open battlefield.
- for(let layer=0;layer<2;layer++){
-  const pts=[[0,horizon+screenH*.14]];for(let i=0;i<=16;i++)pts.push([screenW*i/16,horizon+Math.sin(i*.8+layer)*screenH*.045+layer*screenH*.04]);
-  pts.push([screenW,horizon+screenH*.2]);poly(pts,layer?'#6e8c72':'#91a693');
+ const w=screenW,h=screenH,level=state.level,prep=state.mode==='prep';
+ if(landscape?.level!==level){
+  landscape={level,image:bake(w,h,paintHorizon)};
+  ground=null;
  }
- for(let i=0;i<27;i++){
-  const x=i*screenW/26,y=horizon+screenH*.1+hash(i,0,50)*screenH*.04,ht=screenH*(.05+hash(i,1,60)*.045);
-  segment(x,y,x,y-ht*.5,'#5d7560',2);poly([[x,y-ht],[x-ht*.34,y-ht*.15],[x+ht*.34,y-ht*.15]],i%2?'#56775e':'#638168');
+ g.drawImage(landscape.image,0,0,w,h);
+ if(ground?.prep!==prep){
+  const width=W*TW+H*SKEW,height=H*TH;
+  ground={prep,width,height,image:bake(width+12,height+18,()=>{
+   g.translate(6,4);
+   const corners=[[H*SKEW,0],[width,0],[W*TW,height],[0,height]];
+   poly(corners.map(([x,y])=>[x,y+5]),'#14291f66','#19291d38',5);
+   poly(corners,'#394d33');
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++)tile(x,y);
+   const sun=g.createLinearGradient(0,height,width,0);
+   sun.addColorStop(0,'#072e3860');sun.addColorStop(.47,'#ffe39015');sun.addColorStop(1,'#ffb16141');
+   poly(corners,sun,'#ffedb682',1);
+   if(prep){
+    const x=D.DEPLOY*TW;
+    segment(x+H*SKEW,0,x,height,'#41412080',3);
+    segment(x+H*SKEW,0,x,height,'#fff0ad',1.25);
+   }
+  })};
  }
- const biome=state.level.biome;
+}
+function paintHorizon(){
+ const w=screenW,h=screenH,horizon=h*.26,biome=state.level.biome;
+ const colors=biomes[biome]||biomes.steppe;
+ const cold=['grave','iron','factory','marsh'].includes(biome);
+ const sand=['desert','canyon'].includes(biome);
+ const sky=g.createLinearGradient(0,0,0,h);
+ const stops=[cold?'#394661':sand?'#b56854':'#467794',cold?'#bdb4c4':biome==='sakura'?'#ffb8bf':'#ffb37c',cold?'#ede2c6':'#fff1b3',colors[2],colors[0],sand?'#765039':'#213f36'];
+ [0,.16,.29,.39,.68,1].forEach((v,i)=>sky.addColorStop(v,stops[i]));
+ g.fillStyle=sky;g.fillRect(0,0,w,h);
+ const sx=w*.67,sy=h*.17;
+ const glow=g.createRadialGradient(sx,sy,0,sx,sy,h*.36);
+ glow.addColorStop(0,'#fffacc');glow.addColorStop(.32,'#ffda8980');glow.addColorStop(1,'#ffd79000');
+ g.fillStyle=glow;g.fillRect(0,0,w,h*.54);
+ oval(sx,sy,h*.054,h*.054,'#fffbdc');
+ for(let i=0;i<32;i++){
+  const x=w*hash(i,6),y=h*(.03+.16*hash(i,7));
+  oval(x,y,w*(.02+.09*hash(i,8)),h*.005,'#fff1d451');
+  oval(x-w*.02,y-h*.008,w*.034,h*.009,'#fff4d935');
+ }
+ for(let j=0;j<3;j++){
+  const ridge=[[0,h*.39]];
+  for(let i=0;i<=100;i++){
+   const x=i*w/100,y=h*(.19+j*.064+.036*Math.sin(i*.15+j*3)+.016*Math.cos(i*.32)+hash(i,j)*.021);
+   ridge.push([x,y]);
+   if(j===2&&!sand){
+    const t=h*(.025+hash(i,77)*.062);
+    poly([[x-t*.25,y+3],[x,y-t],[x+t*.25,y+3]],'#35584e');
+   }
+  }
+  ridge.push([w,h*.39]);
+  poly(ridge,(sand?['#e3a675','#c17c57','#9a5c43']:['#a18c8b','#687a7b','#35584e'])[j]);
+ }
+ // A timber outpost overlooking the valley.
+ if(['steppe','forest','river','road'].includes(biome)){
+  g.save();g.translate(w*.26,h*.31);g.scale(h/360,h/360);
+  for(let x=-66;x<=66;x+=4)segment(x,0,x,-18-hash(x,8)*5,'#424d48',3);
+  for(const x of [-55,0,55]){
+   const y=x?-36:-53;
+   g.fillStyle='#374748';g.fillRect(x-9,y,18,-y);
+   g.fillStyle='#876554';g.fillRect(x+4,y,5,-y);
+   poly([[x-15,y],[x,y-19],[x+15,y]],'#473f42');
+   for(const dx of [-5,0,5])segment(x+dx,y+4,x+dx,y+7,'#ffd58d',2);
+   segment(x,y-18,x,y-33,'#464346',1);
+   poly([[x,y-33],[x+18,y-30],[x,y-26]],'#ae4230');
+  }
+  g.restore();
+ }
  if(['iron','sakura','meadow','desert','factory'].includes(biome)){
-  g.fillStyle=biome==='desert'?'#d0b67e':biome==='factory'?'#83969a':biome==='sakura'?'#d2bec3':'#b8bda4';g.fillRect(0,0,screenW,horizon+screenH*.12);
   for(let i=0;i<5;i++){
    const x=screenW*(.08+i*.21),y=horizon+screenH*.11,s=Math.min(screenH/300,1.3);
    g.save();g.translate(x,y);g.scale(s,s);
@@ -443,9 +531,27 @@ function sceneryDraw(){
   }
  }
  const haze=g.createLinearGradient(0,horizon,0,screenH*.47);haze.addColorStop(0,'#d6dab33b');haze.addColorStop(1,'#d6dab300');g.fillStyle=haze;g.fillRect(0,horizon,screenW,screenH*.22);
- // Foreground grasses soften the outline without hiding the deployment grid.
- for(let i=0;i<30;i++){
-  const x=hash(i,2,80)*screenW,y=screenH*(.96+hash(i,3,90)*.04);segment(x,y,x-2,y-4,'#607f51',1);
+ // The verge stays behind the map, including when zoomed out.
+ for(let i=0;i<460;i++){
+  const x=hash(i,2,80)*w,y=h*(.4+hash(i,3,90)*.62),t=(y/h-.32)*h*(.012+hash(i,1)*.056);
+  const ink=i%3?'#142d305e':'#f6d57866';
+  segment(x,y,x-t*.55,y-t,ink,1.3);
+  segment(x,y,x+t*.18,y-t*.68,ink,1);
+  if(i%8===0)oval(x-t*.55,y-t,1.2,1.6,'#ffe294aa');
+ }
+ const shade=g.createLinearGradient(0,0,w,0);
+ for(const v of [0,.16,.84,1])shade.addColorStop(v,v===0||v===1?'#09232966':'#09232900');
+ g.fillStyle=shade;g.fillRect(0,0,w,h);
+}
+const stillSky=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+function birdsDraw(){
+ const time=stillSky?0:state.fxTime;
+ for(let i=0;i<5;i++){
+  const x=screenW*((.44+time*.018)%1.2-.1)+i*9;
+  const y=screenH*(.15+.012*Math.sin(time+i)+.012*Math.abs(i-2));
+  const wing=1.6*Math.cos(time*4+i)+.7;
+  segment(x-3,y-wing,x,y,'#433d3be0',1);
+  segment(x,y,x+3,y-wing,'#433d3be0',1);
  }
 }
 function lightningDraw(){
@@ -478,10 +584,11 @@ function dangerDraw(){
 function render(){
  if(!c.width||!c.height||!state.level)return;
  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,screenW,screenH);
- sceneryDraw();
+ sceneryDraw();birdsDraw();
  g.save();g.translate(screenW/2+state.panX,screenH/2+state.panY);
  g.scale(state.zoom,state.zoom);g.translate(-mapMid.x,-mapMid.y);
- for(let sum=0;sum<=W+H-2;sum++)for(let y=Math.max(0,sum-W+1);y<=Math.min(H-1,sum);y++)tile(sum-y,y);
+ g.drawImage(ground.image,-6,-4,ground.width+12,ground.height+18);
+
  if(state.hover&&state.mode==='prep'&&inMap(state.hover.x,state.hover.y)){
   const p=iso(state.hover.x+.5,state.hover.y+.5);
   const ok=state.hover.x<D.DEPLOY&&!solid(state.hover.x,state.hover.y);

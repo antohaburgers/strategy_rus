@@ -114,3 +114,30 @@ html,body,#app{overscroll-behavior:none;touch-action:manipulation;-webkit-user-s
 .weakenedRune{opacity:.4;filter:grayscale(1);border-style:dashed!important}
 
 .charmDetail{font-size:11px;color:#d8d1aa;margin:9px auto;line-height:1.4}
+
+/* Заря — тёмная эмаль, чеканные рамки и подсветка портретов. */
+.infoPanel,.commandPanel{
+ background:linear-gradient(90deg,#061f2238,transparent 16% 84%,#061f2238),
+ radial-gradient(ellipse at 50% 0,#38574b,#142f2b 62%,#102722);
+ border-color:#c49b58a6;
+}
+.brand,.counter strong,.budgetbox strong,.runHeader h2{
+ text-shadow:0 2px 2px #081c19,0 0 16px #f7c37342;
+}
+.unitCard{
+ background:radial-gradient(ellipse at 50% 18%,#486053,#1d3933 60%,#112924);
+ box-shadow:inset 0 1px #fff4bf30,0 2px 4px #081c1955;
+}
+.unitCard.selected,.primary:enabled{
+ background:radial-gradient(ellipse at 50% 10%,#be6340,#88382d 60%,#592322);
+ border-color:#ffd389;
+ box-shadow:inset 0 0 0 2px #50251f88,inset 0 3px #ffd68f66,0 0 9px #f2b85c42;
+}
+.unitCard .unitPortrait{transform:scale(1.24);transform-origin:center 85%}
+.unitCard .unitName,.unitCard .unitCost{position:relative;text-shadow:0 1px 2px #061915}
+.runScreen{
+ background:repeating-conic-gradient(from 6deg at 50% -50%,#f2dc8c04 0deg 4deg,transparent 4deg 9deg),
+ radial-gradient(ellipse at 50% -15%,#637054,#214139 46%,#0a2423 95%);
+}
+.runeCardTop{background:radial-gradient(ellipse closest-side at 15% 50%,#ffd99318,transparent)}
+.runeCard:has(.runeAction:focus-visible){outline:2px solid #fff4c8}
